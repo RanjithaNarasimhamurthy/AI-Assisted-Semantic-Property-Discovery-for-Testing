@@ -1,0 +1,8 @@
+__pycache__/
+.hypothesis/
+*.pyc
+venv/
+.pytest_cache/
+*.log
+*.json
+test_results.md

@@ -1,0 +1,96 @@
+AI Prompts Used for Part 1 — Semantic Property Extraction
+==========================================================
+
+Overview
+--------
+Properties were extracted using Claude (Anthropic) via manual prompting
+in a human-in-the-loop workflow. The same prompt structure was used for
+all 250 programs, applied in batches of 5-10 programs per session.
+
+
+Main Extraction Prompt (used for all 250 programs)
+----------------------------------------------------
+The following prompt was given to Claude for each program or batch of programs:
+
+"You are an expert software testing engineer. Analyze the Python program below.
+
+STEP 1 — Identify all structural elements:
+- Functions/methods
+- Control-flow branches (if/elif/else)
+- Loops (for/while)
+- Early returns
+- Exception-raising paths (raise)
+
+STEP 2 — For each structural element, extract semantic properties describing
+INTENDED correct behavior (based on the docstring and logic — NOT the bug).
+Include:
+- Postconditions: what is always true about the output?
+- Preconditions: what must hold about the inputs?
+- Branch-level properties: what holds only under a specific condition?
+- Loop invariants: what stays true across iterations?
+- Exception conditions: exactly when does a raise fire?
+- Metamorphic relations: if input changes in X way, output changes in Y way?
+
+STEP 3 — Return a JSON array. Each element MUST have exactly these fields:
+{
+  "scope": "function | branch | loop | exception",
+  "function": "<function name>",
+  "condition": "<guard condition — only for branch/loop/exception scope, omit for function>",
+  "precondition": "<input precondition if any — omit if none>",
+  "property": "<short_snake_case_name>",
+  "formal": "<semi-formal statement using Python-like expressions>"
+}
+
+Rules:
+- Extract at least 4 and at most 8 properties per program.
+- At least 1 must be function-level (scope: function).
+- At least 1 must be branch-level (scope: branch).
+- At least 1 must be an exception condition (scope: exception) if the function raises.
+- Properties must reflect INTENDED correct semantics, not the buggy behavior.
+- Formal statements must use the actual variable/parameter names from the code.
+- Do NOT include fields with null/empty values — omit those keys entirely.
+
+Return ONLY the JSON array. Nothing else.
+
+PROGRAM:
+<source code pasted here>"
+
+
+Batching Strategy
+-----------------
+When processing multiple programs in a single session, the following
+wrapper was used to request output keyed by filename:
+
+"Analyze each of the following Python programs and return a single JSON
+array containing all properties for all programs combined. Each property
+must include the function name so programs can be distinguished.
+Use the same property schema as above.
+
+--- program_name_1.py ---
+<code>
+
+--- program_name_2.py ---
+<code>
+..."
+
+
+Clarification Prompt (used when output was incomplete or malformed)
+--------------------------------------------------------------------
+"The previous output was missing properties for some structural elements.
+Please re-analyze the program and ensure:
+- Every if/else branch has at least one branch-scoped property.
+- Every raise statement has an exception-scoped property.
+- The formal field uses actual variable names from the code, not placeholders.
+
+Re-output the complete JSON array for this program only."
+
+
+Notes on AI Assistance
+-----------------------
+- Model used: Claude (Anthropic), accessed via claude.ai chat interface
+- All AI-generated properties were manually reviewed against the source code
+- Properties that described the bug rather than intended behavior were corrected
+- Properties with incorrect formal statements (wrong variable names, wrong operators)
+  were edited manually before inclusion in the final JSON
+- The final semantic_properties.json file represents the reviewed and corrected output,
+  not the raw AI output

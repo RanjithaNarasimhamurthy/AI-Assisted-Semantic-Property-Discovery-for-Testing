@@ -1,0 +1,40 @@
+import math
+import pytest
+from hypothesis import given, assume, settings
+from hypothesis import strategies as st
+from config_expiry import config_expiry
+
+@given(st.dictionaries(st.text(), st.tuples(st.text(), st.integers())), st.text(), st.integers())
+def test_missing_key_returns_none_or_default(entries, key, now):
+    assume(key not in entries)
+    assert config_expiry(entries, key, now) is None
+
+@given(st.dictionaries(st.text(), st.tuples(st.text(), st.integers())), st.text(), st.integers())
+def test_expired_entry_returns_none(entries, key, now):
+    assume(key in entries)
+    value, expires_at = entries[key]
+    assume(now >= expires_at)
+    assert config_expiry(entries, key, now) is None
+
+@given(st.dictionaries(st.text(), st.tuples(st.text(), st.integers())), st.text(), st.integers())
+def test_valid_entry_returns_stored_value(entries, key, now):
+    assume(key in entries)
+    value, expires_at = entries[key]
+    assume(now < expires_at)
+    assert config_expiry(entries, key, now) == value
+
+@given(st.dictionaries(st.text(), st.tuples(st.text(), st.integers())), st.text(), st.integers())
+def test_boundary_expiry_treated_as_expired(entries, key, now):
+    assume(key in entries)
+    value, expires_at = entries[key]
+    assume(now == expires_at)
+    assert config_expiry(entries, key, now) is None
+
+@given(st.dictionaries(st.text(), st.tuples(st.text(), st.integers())), st.text(), st.integers())
+def test_result_is_none_or_stored_value(entries, key, now):
+    result = config_expiry(entries, key, now)
+    if key in entries:
+        value, _ = entries[key]
+        assert result is None or result == value
+    else:
+        assert result is None
